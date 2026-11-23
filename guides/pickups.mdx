@@ -1,0 +1,66 @@
+---
+title: "Pickups"
+description: "Ask the courier to collect your booked parcels."
+---
+
+After you [ship an order](/guides/ship-an-order) it is `ready_to_ship`. Some couriers collect automatically. For the others you request a pickup, once per courier and warehouse.
+
+## 1. See what is ready
+
+```bash
+curl https://api.apps.lute.co.in/public/v1/pickups/ready -H "Authorization: Bearer $SHIPDESK_KEY"
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "groups": [
+      { "courier": "Delhivery", "warehouse": "Main", "orders": [ { "id": "SD-10025", "awb": "DL1234567890", "service": "Surface" } ] }
+    ]
+  },
+  "error": null,
+  "meta": { "requestId": "..." }
+}
+```
+
+Only forward orders that are `ready_to_ship` with an AWB are listed, grouped by courier and warehouse.
+
+## 2. Schedule
+
+```bash
+curl -X POST https://api.apps.lute.co.in/public/v1/pickups/schedule \
+  -H "Authorization: Bearer $SHIPDESK_KEY" -H "Content-Type: application/json" \
+  -d '{ "orders": ["SD-10025", "SD-10026"], "date": "2026-11-24", "slot": "10:00 AM - 1:00 PM" }'
+```
+
+- `date` is today or up to 14 days ahead (India time). `slot` starts with the start time, for example `10:00 AM - 1:00 PM`.
+- Up to 200 orders. Shipdesk makes one pickup request per courier and warehouse.
+
+```json
+{
+  "success": true,
+  "data": {
+    "pickups": [ { "id": "PK-12", "courier": "Delhivery", "warehouse": "Main", "orderCount": 2, "courierNotified": true, "courierReference": "4242" } ],
+    "failed": []
+  },
+  "error": null,
+  "meta": { "requestId": "..." }
+}
+```
+
+- Orders move to `pickup_scheduled` only when the courier **accepted** the request.
+- A group the courier refused appears in `failed` with `error.code` `pickup_not_accepted`. Those orders are unchanged: fix the courier connection or warehouse and call again.
+- `courierNotified: false` means the courier is arranged manually; you must arrange the collection yourself.
+- This call can succeed for one courier and fail for another. Always read both `pickups` and `failed`.
+
+## 3. Look them up
+
+- `GET /pickups` lists pickups, newest first. Filter with `?status=scheduled|picked_up|missed|cancelled`. See [pagination](/responses#lists-and-pagination).
+- `GET /pickups/{id}` returns one pickup with the orders on it.
+
+```json
+{ "id": "PK-12", "object": "pickup", "status": "scheduled", "courier": "Delhivery", "warehouse": "Main", "date": "2026-11-24", "slot": "10:00 AM - 1:00 PM", "orderCount": 2, "automatic": false, "courierReference": "4242" }
+```
+
+After collection, parcels move to `in_transit` and you receive [`shipment.status_changed`](/webhooks). A pickup the courier did not attend becomes `missed`; schedule it again for a new date.

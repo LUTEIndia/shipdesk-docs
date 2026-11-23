@@ -40,6 +40,10 @@ A failed request returns a 4xx or 5xx status and the standard envelope with `dat
 | 402 | `plan_limit_reached` | The workspace hit its monthly shipment limit |
 | 413 / 415 | `payload_too_large` / `unsupported_media_type` | Send a JSON body under 1 MB with `Content-Type: application/json` |
 | 429 | `rate_limited` | Wait for `Retry-After` seconds |
+| 409 | `ndr_resolved` | The failed-delivery case is already resolved |
+| 422 | `courier_not_connected` | The courier is not connected in Shipdesk |
+| 501 | `not_supported` | This courier does not support that action through Shipdesk |
+| 503 | `service_not_ready` | Shipdesk is being updated; retry in a few minutes |
 
 ### Couriers
 
@@ -57,6 +61,8 @@ When a courier cannot complete a request, Shipdesk answers with one of these. `d
 | 502 | `courier_unavailable` | The courier is not responding; retry shortly |
 | 504 | `courier_timeout` | No answer in time. **The request may have succeeded.** Read the order before retrying |
 | 502 | `courier_error` | Any other courier failure |
+
+Pickup requests report a courier refusal inside a successful response, as `failed[].error.code = pickup_not_accepted`: see [Pickups](/guides/pickups).
 
 ### Server
 

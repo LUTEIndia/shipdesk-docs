@@ -3,7 +3,7 @@ title: "Shipdesk API"
 description: "Create orders, book couriers, track parcels and receive shipment events from your own systems."
 ---
 
-Shipdesk lets Indian sellers ship with their **own courier accounts** from one place. The API gives your systems the same abilities: create an order, book a courier, follow the parcel and get told when something changes.
+Shipdesk lets Indian sellers ship with their **own courier accounts** from one place. The API gives your systems the same abilities as the app: price a parcel, create an order or a return, book a courier, print the label, schedule the pickup, follow the parcel, deal with failed deliveries (NDR) and get told when something changes.
 
 **Base URL**
 
@@ -17,17 +17,20 @@ https://api.apps.lute.co.in/public/v1
   <Card title="Quickstart" icon="rocket" href="/quickstart">Create and ship your first order in five minutes.</Card>
   <Card title="Authentication" icon="key" href="/authentication">API keys, access levels and keeping them safe.</Card>
   <Card title="Response format" icon="brackets-curly" href="/responses">Every response has the same four fields.</Card>
+  <Card title="Rates and serviceability" icon="indian-rupee-sign" href="/guides/rates-and-serviceability">Which couriers serve a PIN and what each charges.</Card>
+  <Card title="Pickups" icon="truck" href="/guides/pickups">Ask the courier to collect booked parcels.</Card>
+  <Card title="Failed deliveries (NDR)" icon="triangle-exclamation" href="/guides/ndr">Re-attempt, or fix the phone or address.</Card>
   <Card title="Webhooks" icon="bell" href="/webhooks">Signed events when a shipment is booked, moves or fails delivery.</Card>
 </CardGroup>
 
 ## How it fits together
 
-1. You **create an order** with the customer, address, parcel and payment details.
-2. You **ship it** with one of the couriers you connected in Shipdesk (Delhivery, Shadowfax, Xpressbees, Ekart). Shipdesk talks to the courier and returns an AWB.
-3. You **track it** by asking, or you let Shipdesk **call your webhook** on every change.
+1. You **check** which couriers serve the PIN code and what each charges (serviceability and the rate card).
+2. You **create an order** with the customer, address, parcel and payment details. A return is an order too.
+3. You **ship it** with one of the couriers you connected in Shipdesk (Delhivery, Shadowfax, Xpressbees, Ekart). Shipdesk talks to the courier and returns an AWB and a label.
+4. You **schedule the pickup**, and the courier collects.
+5. You **track it** by asking, or you let Shipdesk **call your webhook** on every change. If a delivery fails you handle the **NDR**.
 
 Courier credentials stay inside Shipdesk. You never send them, and you never see a courier's raw responses: everything comes back in Shipdesk's own [standard format](/responses) with Shipdesk's own [statuses](/reference/statuses).
 
-<Note>
-Connect couriers and add warehouses in the Shipdesk app first (Settings → Couriers, Settings → Warehouses). The API books through those connections.
-</Note>
+> **Note.** Connect couriers and add warehouses in the Shipdesk app first (Settings → Couriers, Settings → Warehouses). The API books through those connections.

@@ -1,0 +1,53 @@
+---
+title: "Rates and serviceability"
+description: "Find which couriers can carry a parcel, and what each will charge."
+---
+
+Use these two calls before you create or ship an order, for example at checkout.
+
+## Serviceability for a PIN code
+
+`GET /serviceability?pincode=560038` tells you which of your connected couriers deliver to a PIN, for prepaid and cash on delivery. See [Ship an order](/guides/ship-an-order#2-check-the-destination-optional) for the response.
+
+## Rate card for a parcel
+
+`POST /rates` prices one parcel on one route across every connected courier and service. It only lists couriers that can **really** carry it: the PIN must be served for the payment mode and the courier must have a price for the route.
+
+```bash
+curl -X POST https://api.apps.lute.co.in/public/v1/rates \
+  -H "Authorization: Bearer $SHIPDESK_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "pickupPincode": "560001",
+    "deliveryPincode": "560038",
+    "weightKg": 0.5,
+    "lengthCm": 20, "widthCm": 15, "heightCm": 10,
+    "payment": { "mode": "prepaid", "amount": 999 }
+  }'
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "options": [
+      { "courier": "Delhivery", "service": "Surface", "price": 61.5, "currency": "INR", "estimatedDays": 3 },
+      { "courier": "Delhivery", "service": "Express", "price": 84.2, "currency": "INR", "estimatedDays": 2 }
+    ],
+    "unavailable": [
+      { "courier": "Ekart", "reason": { "code": "cod_not_available", "message": "This courier does not offer cash on delivery at that PIN code." } }
+    ],
+    "unchecked": ["Shadowfax"]
+  },
+  "error": null,
+  "meta": { "requestId": "...", "chargeableWeightKg": 0.6 }
+}
+```
+
+- `options` is sorted cheapest first. `price` is in rupees, including taxes the courier charges. It is `null` when a courier is serviceable but has no price to show. Do not invent one.
+- `unavailable` lists couriers that cannot carry this parcel, with a [reason code](/reference/statuses#rate-card-reasons).
+- `unchecked` lists couriers that could not be checked right now. Do not assume they serve the route.
+- `meta.chargeableWeightKg` is the larger of the actual weight and the volumetric weight (length x width x height / 5000).
+- `payment.mode` is `prepaid` (default) or `cod`; for `cod`, `payment.amount` is the amount to collect.
+- `pickupPincode` is where the courier collects and `deliveryPincode` where it delivers. For a [return](/guides/returns) use `"type": "return"`: pickup is the customer, delivery is your warehouse.
+
+Rates are the prices on **your** courier accounts, as the couriers quote them today. Actual charges are billed by the courier.

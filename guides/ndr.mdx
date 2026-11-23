@@ -1,0 +1,82 @@
+---
+title: "Failed deliveries (NDR)"
+description: "Find parcels that could not be delivered and tell the courier what to do next."
+---
+
+When a delivery attempt fails, Shipdesk opens a **failed-delivery case (NDR)** for the parcel and, if you use [webhooks](/webhooks), sends `ndr.raised`. You then fix the problem and ask the courier to try again.
+
+## Find the cases
+
+```bash
+curl "https://api.apps.lute.co.in/public/v1/ndr?status=open" -H "Authorization: Bearer $SHIPDESK_KEY"
+```
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "awb": "DL1234567890",
+      "object": "ndr",
+      "orderId": "SD-10025",
+      "courier": "Delhivery",
+      "status": "open",
+      "attempts": 1,
+      "reason": { "code": "customer_unavailable", "message": "The customer was not available at the address." },
+      "lastFailedAt": "2026-11-22T08:15:00.000Z",
+      "customer": { "name": "Asha Rao", "phone": "9876543210" },
+      "shippingAddress": { "line1": "12 MG Road", "city": "Bengaluru", "state": "Karnataka", "pincode": "560038" },
+      "lastAction": null,
+      "canAct": true
+    }
+  ],
+  "error": null,
+  "meta": { "requestId": "...", "pagination": { "limit": 20, "hasMore": false, "nextCursor": null } }
+}
+```
+
+- `status`: `open` (needs your action), `reattempt_requested` or `resolved`. The case closes by itself when the parcel is delivered, returned or cancelled.
+- `reason.code` comes from a [fixed list](/reference/statuses#failed-delivery-reasons).
+- `canAct` is `false` when the courier does not accept actions through Shipdesk (use the courier's own dashboard) or the case is resolved.
+
+## Take an action
+
+`POST /ndr/{awb}/actions` with one of three bodies:
+
+<CodeGroup>
+```json Re-attempt delivery
+{ "action": "reattempt", "date": "2026-11-24", "remarks": "Customer confirmed by phone" }
+```
+
+```json Correct the phone number
+{ "action": "update_phone", "phone": "9123456780" }
+```
+
+```json Correct the address
+{ "action": "update_address", "address": "Flat 4B, 12 MG Road, near Metro station, Bengaluru 560038" }
+```
+</CodeGroup>
+
+- `date` (optional) is `YYYY-MM-DD`. `remarks` is up to 200 characters. The address must be 8 to 300 characters.
+- The response is the updated case. A re-attempt sets `status` to `reattempt_requested`. Correcting the phone or address alone does not change `status`.
+- `lastAction.state` says what happened to your request: `submitted` (sent to the courier), then `confirmed` or `rejected` once the courier answers, or `unconfirmed` if it never did.
+- You can only act on a case that is not resolved (`409 ndr_resolved` otherwise).
+
+## Read the full record
+
+`GET /ndr/{awb}` returns the case plus its `history`, newest first:
+
+```json
+{ "type": "delivery_failed", "occurredAt": "2026-11-22T08:15:00.000Z", "reason": { "code": "customer_unavailable", "message": "The customer was not available at the address." } }
+{ "type": "action_requested", "action": "reattempt", "occurredAt": "2026-11-22T09:00:00.000Z", "request": { "date": "2026-11-24" } }
+{ "type": "courier_acknowledged", "occurredAt": "2026-11-22T11:30:00.000Z" }
+{ "type": "resolved", "occurredAt": "2026-11-24T14:02:00.000Z" }
+```
+
+History types: `delivery_failed`, `action_requested`, `action_result`, `courier_acknowledged`, `resolved`.
+
+## A good flow
+
+1. Subscribe to `ndr.raised`.
+2. When it arrives, reach the customer, then call `POST /ndr/{awb}/actions`.
+3. Watch `shipment.status_changed` for `out_for_delivery` and `delivered`.

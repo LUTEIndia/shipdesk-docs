@@ -31,9 +31,7 @@ A read-only key that attempts a change gets `403 insufficient_scope`. Use the lo
 
 ## Keep keys safe
 
-<Warning>
-Use keys from your **server** only. Never put one in a web page, mobile app or public repository. Anyone holding a read & write key can create orders and book couriers on your account.
-</Warning>
+> **Important.** Use keys from your **server** only. Never put one in a web page, mobile app or public repository. Anyone holding a read & write key can create orders and book couriers on your account.
 
 - Store keys in your secret manager or environment variables.
 - Rotate by creating a new key, deploying it, then revoking the old one.

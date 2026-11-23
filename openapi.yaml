@@ -12,6 +12,9 @@ tags:
   - name: Couriers
   - name: Orders
   - name: Tracking
+  - name: Pickups
+  - name: NDR
+  - name: Warehouses
 paths:
   /account:
     get:
@@ -143,10 +146,160 @@ paths:
         "200": { description: "Tracking, newest event first.", content: { application/json: { schema: { $ref: "#/components/schemas/TrackingResponse" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /rates:
+    post:
+      tags: [Couriers]
+      operationId: getRates
+      summary: Rate card for a parcel
+      description: Prices one parcel on one route across your connected couriers and services. Only couriers that can carry it are listed in `options`, cheapest first. Calls the couriers, so it has the lower rate limit. Requires a read & write key.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RateRequest" } } }
+      responses:
+        "200": { description: "Options, couriers that cannot carry the parcel, and couriers that could not be checked.", content: { application/json: { schema: { $ref: "#/components/schemas/RateResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /orders/{id}/label:
+    get:
+      tags: [Orders]
+      operationId: getLabel
+      summary: Get the shipping label
+      description: The courier's printable PDF label, base64 encoded inside the standard envelope. The order must have an AWB.
+      parameters: [{ $ref: "#/components/parameters/OrderId" }]
+      responses:
+        "200": { description: The label., content: { application/json: { schema: { $ref: "#/components/schemas/LabelResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/Error" }
+  /pickups/ready:
+    get:
+      tags: [Pickups]
+      operationId: listReadyForPickup
+      summary: Orders ready for pickup
+      description: Forward orders that are `ready_to_ship` with an AWB, grouped by courier and warehouse.
+      responses:
+        "200": { description: Groups of orders., content: { application/json: { schema: { $ref: "#/components/schemas/ReadyResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /pickups/schedule:
+    post:
+      tags: [Pickups]
+      operationId: schedulePickups
+      summary: Schedule pickups
+      description: Requests one pickup per courier and warehouse. Orders become `pickup_scheduled` only when the courier accepts. A group the courier refuses is returned in `failed` and its orders are unchanged. Requires a read & write key.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SchedulePickups" } } }
+      responses:
+        "200": { description: What was scheduled and what was refused., content: { application/json: { schema: { $ref: "#/components/schemas/ScheduleResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /pickups:
+    get:
+      tags: [Pickups]
+      operationId: listPickups
+      summary: List pickups
+      description: Newest first, cursor paginated.
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/PickupStatus" } }
+        - { name: limit, in: query, description: "Page size, 1 to 100.", schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, description: "`meta.pagination.nextCursor` from the previous page.", schema: { type: string } }
+      responses:
+        "200": { description: A page of pickups., content: { application/json: { schema: { $ref: "#/components/schemas/PickupListResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /pickups/{id}:
+    get:
+      tags: [Pickups]
+      operationId: getPickup
+      summary: Get a pickup
+      parameters:
+        - { name: id, in: path, required: true, description: "The pickup id, for example `PK-12`.", schema: { type: string, example: PK-12 } }
+      responses:
+        "200": { description: The pickup with its orders., content: { application/json: { schema: { $ref: "#/components/schemas/PickupResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /ndr:
+    get:
+      tags: [NDR]
+      operationId: listNdr
+      summary: List failed-delivery cases
+      description: Newest first, cursor paginated.
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/NdrStatus" } }
+        - { name: limit, in: query, description: "Page size, 1 to 100.", schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, description: "`meta.pagination.nextCursor` from the previous page.", schema: { type: string } }
+      responses:
+        "200": { description: A page of cases., content: { application/json: { schema: { $ref: "#/components/schemas/NdrListResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /ndr/{awb}:
+    get:
+      tags: [NDR]
+      operationId: getNdr
+      summary: Get a failed-delivery case
+      description: The case with its history, newest first.
+      parameters: [{ $ref: "#/components/parameters/Awb" }]
+      responses:
+        "200": { description: The case., content: { application/json: { schema: { $ref: "#/components/schemas/NdrResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /ndr/{awb}/actions:
+    post:
+      tags: [NDR]
+      operationId: actOnNdr
+      summary: Take an action on a failed delivery
+      description: Ask the courier to re-attempt delivery, or correct the customer's phone or address. Requires a read & write key.
+      parameters: [{ $ref: "#/components/parameters/Awb" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NdrAction" } } }
+      responses:
+        "200": { description: The updated case., content: { application/json: { schema: { $ref: "#/components/schemas/NdrResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "501": { $ref: "#/components/responses/Error" }
+  /warehouses:
+    get:
+      tags: [Warehouses]
+      operationId: listWarehouses
+      summary: List warehouses
+      description: Your pickup locations and the couriers each is registered with.
+      responses:
+        "200": { description: Warehouses., content: { application/json: { schema: { $ref: "#/components/schemas/WarehouseListResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /warehouses/{name}/register:
+    post:
+      tags: [Warehouses]
+      operationId: registerWarehouse
+      summary: Register a warehouse with a courier
+      description: Normally automatic the first time you ship from a warehouse. Use it to register ahead of time or retry. Requires a read & write key.
+      parameters:
+        - { name: name, in: path, required: true, description: The warehouse's exact name (URL encoded)., schema: { type: string, example: Main } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [courier], additionalProperties: false, properties: { courier: { type: string, example: Delhivery } } } } }
+      responses:
+        "200": { description: Registered., content: { application/json: { schema: { $ref: "#/components/schemas/RegisterResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: "sd_live_...", description: "An API key from Settings → API & Webhooks." }
   parameters:
+    Awb: { name: awb, in: path, required: true, description: The shipment's AWB., schema: { type: string, example: DL1234567890 } }
     OrderId: { name: id, in: path, required: true, description: "The order id, for example `SD-10025`.", schema: { type: string, example: SD-10025 } }
   responses:
     Error: { description: "A Shipdesk error. See the Errors page for every code.", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
@@ -242,6 +395,7 @@ components:
       required: [customer, shippingAddress, payment, parcel, items, pickupWarehouse]
       additionalProperties: false
       properties:
+        type: { type: string, enum: [forward, return], default: forward, description: "`return` makes a return pickup: collected from the customer address, delivered to `pickupWarehouse`. Returns are always prepaid." }
         reference: { type: string, maxLength: 100, pattern: "^[A-Za-z0-9._:/#-]+$", description: "Your unique order number. Makes retries safe: a repeat returns `409 duplicate_reference`.", example: ORD-1042 }
         customer:
           type: object
@@ -389,3 +543,232 @@ components:
             unchecked: { type: array, items: { type: string }, description: Couriers that could not be checked right now. }
         error: { type: "null" }
         meta: { $ref: "#/components/schemas/Meta" }
+    RateRequest:
+      type: object
+      required: [pickupPincode, deliveryPincode, weightKg]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [forward, return], default: forward }
+        pickupPincode: { type: string, pattern: "^[0-9]{6}$", description: Where the courier collects. For a return, the customer., example: "560001" }
+        deliveryPincode: { type: string, pattern: "^[0-9]{6}$", description: Where the courier delivers. For a return, your warehouse., example: "560038" }
+        weightKg: { type: number, minimum: 0.001, maximum: 500, example: 0.5 }
+        lengthCm: { type: number }
+        widthCm: { type: number }
+        heightCm: { type: number }
+        payment:
+          type: object
+          additionalProperties: false
+          properties:
+            mode: { type: string, enum: [prepaid, cod], default: prepaid }
+            amount: { type: number, description: "Order value; for `cod`, the amount to collect.", example: 999 }
+    Reason:
+      type: object
+      properties:
+        code: { type: string, example: customer_unavailable }
+        message: { type: string }
+    PickupStatus: { type: string, enum: [scheduled, picked_up, missed, cancelled] }
+    NdrStatus: { type: string, enum: [open, reattempt_requested, resolved] }
+    Pickup:
+      type: object
+      properties:
+        id: { type: string, example: PK-12 }
+        object: { type: string, const: pickup }
+        status: { $ref: "#/components/schemas/PickupStatus" }
+        courier: { type: [string, "null"], example: Delhivery }
+        warehouse: { type: [string, "null"], example: Main }
+        date: { type: [string, "null"], format: date }
+        slot: { type: [string, "null"], example: 10:00 AM - 1:00 PM }
+        orderCount: { type: integer }
+        automatic: { type: boolean, description: True when the courier collects without a request. }
+        courierReference: { type: [string, "null"] }
+        orders: { type: array, description: "Only on `GET /pickups/{id}`.", items: { type: object, properties: { id: { type: string }, awb: { type: [string, "null"] }, status: { $ref: "#/components/schemas/OrderStatus" } } } }
+    SchedulePickups:
+      type: object
+      required: [orders, date, slot]
+      additionalProperties: false
+      properties:
+        orders: { type: array, items: { type: string }, minItems: 1, maxItems: 200, example: [SD-10025] }
+        date: { type: string, format: date, description: Today or up to 14 days ahead (India time)., example: "2026-11-24" }
+        slot: { type: string, description: Starts with the start time., example: 10:00 AM - 1:00 PM }
+    Ndr:
+      type: object
+      properties:
+        awb: { type: string, example: DL1234567890 }
+        object: { type: string, const: ndr }
+        orderId: { type: [string, "null"], example: SD-10025 }
+        courier: { type: [string, "null"], example: Delhivery }
+        status: { $ref: "#/components/schemas/NdrStatus" }
+        attempts: { type: integer }
+        reason: { $ref: "#/components/schemas/Reason" }
+        lastFailedAt: { type: [string, "null"], format: date-time }
+        customer: { type: object, properties: { name: { type: [string, "null"] }, phone: { type: [string, "null"] } } }
+        shippingAddress: { type: object, properties: { line1: { type: [string, "null"] }, city: { type: [string, "null"] }, state: { type: [string, "null"] }, pincode: { type: [string, "null"] } } }
+        lastAction:
+          oneOf:
+            - { type: "null" }
+            - type: object
+              properties:
+                type: { type: [string, "null"], enum: [reattempt, update_phone, update_address, null] }
+                state: { type: [string, "null"], enum: [submitted, confirmed, rejected, unconfirmed, null] }
+                requestedAt: { type: [string, "null"], format: date-time }
+        canAct: { type: boolean, description: False when the courier takes no actions through Shipdesk or the case is resolved. }
+        history:
+          type: array
+          description: "Only on `GET /ndr/{awb}` and after an action. Newest first."
+          items:
+            type: object
+            properties:
+              type: { type: string, enum: [delivery_failed, action_requested, action_result, courier_acknowledged, resolved] }
+              occurredAt: { type: [string, "null"], format: date-time }
+              reason: { $ref: "#/components/schemas/Reason" }
+              action: { type: [string, "null"] }
+              state: { type: [string, "null"] }
+              request: { type: [object, "null"] }
+    NdrAction:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: { type: string, enum: [reattempt, update_phone, update_address] }
+        date: { type: string, format: date, description: "For `reattempt`: the day to try again." }
+        remarks: { type: string, maxLength: 200, description: "For `reattempt`." }
+        phone: { type: string, description: "For `update_phone`: a 10-digit mobile number.", example: "9123456780" }
+        address: { type: string, minLength: 8, maxLength: 300, description: "For `update_address`: the full delivery address." }
+    Warehouse:
+      type: object
+      properties:
+        name: { type: string, example: Main }
+        object: { type: string, const: warehouse }
+        default: { type: boolean }
+        contact: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        address: { type: object, properties: { line1: { type: [string, "null"] }, city: { type: [string, "null"] }, state: { type: [string, "null"] }, pincode: { type: [string, "null"] } } }
+        registeredWith: { type: array, items: { type: string }, example: [Delhivery] }
+    RateResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: 
+          type: object
+          properties:
+            options:
+              type: array
+              items:
+                type: object
+                properties:
+                  courier: { type: string, example: Delhivery }
+                  service: { type: [string, "null"], example: Surface }
+                  price: { type: [number, "null"], example: 61.5 }
+                  currency: { type: string, const: INR }
+                  estimatedDays: { type: [integer, "null"], example: 3 }
+            unavailable: { type: array, items: { type: object, properties: { courier: { type: string }, reason: { $ref: "#/components/schemas/Reason" } } } }
+            unchecked: { type: array, items: { type: string } }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    LabelResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: 
+          type: object
+          properties:
+            awb: { type: string }
+            format: { type: string, const: pdf }
+            encoding: { type: string, const: base64 }
+            content: { type: string, description: The PDF, base64 encoded. }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    ReadyResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: 
+          type: object
+          properties:
+            groups:
+              type: array
+              items:
+                type: object
+                properties:
+                  courier: { type: string }
+                  warehouse: { type: [string, "null"] }
+                  orders: { type: array, items: { type: object, properties: { id: { type: string }, awb: { type: string }, service: { type: [string, "null"] } } } }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    ScheduleResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: 
+          type: object
+          properties:
+            pickups: { type: array, items: { type: object, properties: { id: { type: string, example: PK-12 }, courier: { type: string }, warehouse: { type: [string, "null"] }, orderCount: { type: integer }, courierNotified: { type: boolean }, courierReference: { type: [string, "null"] } } } }
+            failed: { type: array, items: { type: object, properties: { courier: { type: string }, warehouse: { type: [string, "null"] }, orderCount: { type: integer }, error: { $ref: "#/components/schemas/Error" } } } }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    PickupResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { $ref: "#/components/schemas/Pickup" }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    NdrResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { $ref: "#/components/schemas/Ndr" }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    RegisterResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: 
+          type: object
+          properties:
+            warehouse: { type: string }
+            courier: { type: string }
+            registered: { type: boolean }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    PickupListResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { type: array, items: { $ref: "#/components/schemas/Pickup" } }
+        error: { type: "null" }
+        meta:
+          allOf:
+            - { $ref: "#/components/schemas/Meta" }
+            - { type: object, properties: { pagination: { $ref: "#/components/schemas/Pagination" } } }
+    NdrListResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { type: array, items: { $ref: "#/components/schemas/Ndr" } }
+        error: { type: "null" }
+        meta:
+          allOf:
+            - { $ref: "#/components/schemas/Meta" }
+            - { type: object, properties: { pagination: { $ref: "#/components/schemas/Pagination" } } }
+    WarehouseListResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { type: array, items: { $ref: "#/components/schemas/Warehouse" } }
+        error: { type: "null" }
+        meta:
+          allOf:
+            - { $ref: "#/components/schemas/Meta" }
+            - { type: object, properties: { pagination: { $ref: "#/components/schemas/Pagination" } } }

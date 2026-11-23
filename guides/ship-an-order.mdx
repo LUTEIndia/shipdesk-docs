@@ -41,7 +41,7 @@ curl "https://api.apps.lute.co.in/public/v1/serviceability?pincode=560038" -H "A
 
 ## 3. Create the order
 
-`POST /orders` with the fields shown in the [quickstart](/quickstart). Notes:
+`POST /orders` with the fields shown in the [quickstart](/quickstart). For a return pickup see [Returns](/guides/returns). Price the parcel first with [Rates](/guides/rates-and-serviceability). Notes:
 
 - `pickupWarehouse` must be the exact name of a warehouse in Settings → Warehouses.
 - `payment.mode` is `prepaid` or `cod`. For `cod`, `payment.amount` is the amount to collect and must be above 0.
@@ -61,9 +61,11 @@ On success the order is `ready_to_ship` (or `pickup_scheduled` for couriers that
 
 If the courier refuses, nothing changes: the order stays `awaiting_awb` and you get a [courier error](/errors#couriers) such as `courier_rejected_request`. Fix the data and call ship again.
 
-## 5. Pickup and label
+## 5. Label and pickup
 
-Pickups and labels are managed in the Shipdesk app (Pickups, and the label button on the order). The API reports the resulting status changes through [tracking](/guides/track-shipments) and [webhooks](/webhooks).
+- Print the courier's label with [`GET /orders/{id}/label`](/guides/warehouses#labels).
+- Request collection with [Pickups](/guides/pickups) if your courier does not collect automatically.
+- Follow the parcel with [tracking](/guides/track-shipments) and [webhooks](/webhooks). A failed delivery is handled with [NDR](/guides/ndr).
 
 ## 6. Cancel
 

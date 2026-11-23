@@ -3,30 +3,93 @@
   "theme": "mint",
   "name": "Shipdesk Developers",
   "description": "Public API, authentication, webhooks and integration guides for Shipdesk.",
-  "colors": { "primary": "#E8590C", "light": "#F08A4B", "dark": "#C2410C" },
-  "favicon": "/favicon.svg",
-  "logo": { "light": "/logo/light.svg", "dark": "/logo/dark.svg", "href": "https://docs.apps.lute.co.in" },
-  "appearance": { "default": "system" },
-  "seo": { "metatags": { "canonical": "https://docs.apps.lute.co.in" } },
+  "colors": {
+    "primary": "#0A0A0A",
+    "light": "#EDEDED",
+    "dark": "#0A0A0A"
+  },
+  "favicon": "/favicon.png",
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "https://docs.apps.lute.co.in"
+  },
+  "appearance": {
+    "default": "system"
+  },
+  "seo": {
+    "metatags": {
+      "canonical": "https://docs.apps.lute.co.in"
+    }
+  },
   "navigation": {
     "tabs": [
       {
         "tab": "Guides",
         "groups": [
-          { "group": "Get started", "pages": ["index", "quickstart", "authentication"] },
-          { "group": "Concepts", "pages": ["responses", "errors", "rate-limits", "webhooks"] },
-          { "group": "Guides", "pages": ["guides/ship-an-order", "guides/track-shipments", "guides/receive-webhooks", "guides/couriers"] },
-          { "group": "Reference", "pages": ["reference/statuses"] }
+          {
+            "group": "Get started",
+            "pages": [
+              "index",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "Concepts",
+            "pages": [
+              "responses",
+              "errors",
+              "rate-limits",
+              "webhooks"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/ship-an-order",
+              "guides/rates-and-serviceability",
+              "guides/pickups",
+              "guides/track-shipments",
+              "guides/ndr",
+              "guides/returns",
+              "guides/warehouses",
+              "guides/receive-webhooks",
+              "guides/couriers"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/statuses"
+            ]
+          }
         ]
       },
       {
         "tab": "API reference",
         "groups": [
-          { "group": "Overview", "pages": ["api-reference/introduction"] },
-          { "group": "Endpoints", "openapi": "openapi.yaml" }
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/introduction"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "openapi": "openapi.yaml"
+          }
         ]
       }
     ]
   },
-  "footer": { "socials": {} }
+  "background": {
+    "color": {
+      "light": "#FFFFFF",
+      "dark": "#121212"
+    }
+  },
+  "fonts": {
+    "family": "Inter"
+  }
 }

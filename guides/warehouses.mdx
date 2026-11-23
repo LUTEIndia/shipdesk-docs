@@ -1,0 +1,46 @@
+---
+title: "Warehouses and labels"
+description: "Your pickup locations, which couriers they are registered with, and printable labels."
+---
+
+## Warehouses
+
+Warehouses (pickup locations) are managed in the Shipdesk app. The API reads them and can register one with a courier.
+
+```bash
+curl https://api.apps.lute.co.in/public/v1/warehouses -H "Authorization: Bearer $SHIPDESK_KEY"
+```
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "name": "Main", "object": "warehouse", "default": true, "contact": "Ravi", "phone": "9876500000",
+      "address": { "line1": "1 Dock Road", "city": "Bengaluru", "state": "Karnataka", "pincode": "560001" },
+      "registeredWith": ["Delhivery"]
+    }
+  ],
+  "error": null,
+  "meta": { "requestId": "..." }
+}
+```
+
+Use a warehouse's exact `name` as `pickupWarehouse` when you create an order. Some couriers need each warehouse registered once. Shipdesk does it automatically the first time you ship from it; to do it ahead of time or retry after a failure:
+
+```bash
+curl -X POST "https://api.apps.lute.co.in/public/v1/warehouses/Main/register" \
+  -H "Authorization: Bearer $SHIPDESK_KEY" -H "Content-Type: application/json" -d '{ "courier": "Delhivery" }'
+```
+
+## Labels
+
+```bash
+curl https://api.apps.lute.co.in/public/v1/orders/SD-10025/label -H "Authorization: Bearer $SHIPDESK_KEY"
+```
+
+```json
+{ "success": true, "data": { "awb": "DL1234567890", "format": "pdf", "encoding": "base64", "content": "JVBERi0xLjQK..." }, "error": null, "meta": { "requestId": "..." } }
+```
+
+`content` is the base64 of the courier's printable PDF label. Decode and save it as a `.pdf` file. The order must have an AWB (`400` otherwise). Labels are up to a few hundred kilobytes; request them one at a time.

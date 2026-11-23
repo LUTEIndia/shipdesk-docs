@@ -49,6 +49,33 @@ Sent in `ndr.raised` as `data.ndr.reason.code`.
 | `payment_issue` | The cash on delivery amount was not available |
 | `other` | Anything else |
 
+## Pickup status
+
+| Status | Meaning |
+|---|---|
+| `scheduled` | The courier accepted the pickup request |
+| `picked_up` | The courier collected the parcels |
+| `missed` | The courier did not collect |
+| `cancelled` | Cancelled |
+
+## Failed-delivery case (NDR)
+
+Case `status`: `open`, `reattempt_requested`, `resolved`.
+
+Action `lastAction.state`: `submitted`, `confirmed`, `rejected`, `unconfirmed`. Action `type`: `reattempt`, `update_phone`, `update_address`.
+
+## Rate card reasons
+
+Why a courier is listed under `unavailable` in a rate quote.
+
+| Code | Meaning |
+|---|---|
+| `not_serviceable` | The courier does not serve that route or PIN |
+| `cod_not_available` | No cash on delivery at that PIN |
+| `cod_limit_exceeded` | The amount is above the courier's cash on delivery limit |
+| `returns_not_supported` | The courier does not take return pickups |
+| `pickup_not_available` | The courier does not collect returns from that PIN |
+
 ## Payment mode
 
-`prepaid` or `cod`. Order type: `forward` (returns appear as `return` when created in the app).
+`prepaid` or `cod`. Order type: `forward` or `return` ([Returns](/guides/returns)).

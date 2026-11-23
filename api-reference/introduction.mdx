@@ -14,8 +14,11 @@ The endpoints below can be tried from this page: paste an API key into the autho
 | Area | Endpoints |
 |---|---|
 | Account | `GET /account` |
-| Couriers | `GET /couriers`, `GET /serviceability` |
-| Orders | `POST /orders`, `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/ship`, `POST /orders/{id}/cancel` |
+| Couriers and rates | `GET /couriers`, `GET /serviceability`, `POST /rates` |
+| Orders (forward and return) | `POST /orders`, `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/ship`, `POST /orders/{id}/cancel`, `GET /orders/{id}/label` |
+| Pickups | `GET /pickups/ready`, `POST /pickups/schedule`, `GET /pickups`, `GET /pickups/{id}` |
 | Tracking | `GET /orders/{id}/tracking`, `GET /tracking/{awb}` |
+| Failed deliveries (NDR) | `GET /ndr`, `GET /ndr/{awb}`, `POST /ndr/{awb}/actions` |
+| Warehouses | `GET /warehouses`, `POST /warehouses/{name}/register` |
 
 Webhook events are described in [Webhooks](/webhooks).

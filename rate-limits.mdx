@@ -9,7 +9,7 @@ Limits apply **per API key**, per minute.
 |---|---|
 | Reads (orders, tracking, account, couriers) | 120 |
 | Create order | 60 |
-| Ship, cancel, serviceability (these call the courier) | 30 |
+| Ship, cancel, rates, serviceability, labels, pickup scheduling, NDR actions, warehouse registration (these call the courier) | 30 |
 
 Responses include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit you get `429 rate_limited` with a `Retry-After` header (seconds).
 

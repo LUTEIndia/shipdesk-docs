@@ -1,0 +1,28 @@
+---
+title: "Returns"
+description: "Create a return pickup that brings a parcel back from a customer."
+---
+
+A return is an order with `"type": "return"`. The courier collects from the **customer's address** and delivers to your **warehouse**.
+
+```bash
+curl -X POST https://api.apps.lute.co.in/public/v1/orders \
+  -H "Authorization: Bearer $SHIPDESK_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "type": "return",
+    "reference": "RET-1042",
+    "customer": { "name": "Asha Rao", "phone": "9876543210" },
+    "shippingAddress": { "line1": "12 MG Road", "city": "Bengaluru", "state": "Karnataka", "pincode": "560038" },
+    "payment": { "mode": "prepaid", "amount": 0 },
+    "parcel": { "weightKg": 0.5 },
+    "items": { "description": "Cotton kurta", "quantity": 1 },
+    "pickupWarehouse": "Main"
+  }'
+```
+
+- `shippingAddress` is the customer's address, where the courier **collects**. `pickupWarehouse` is where the parcel is **delivered**.
+- Return ids start with `RV-` (forward orders start with `SD-`).
+- Returns are always `prepaid`. Cash on delivery is rejected.
+- Book it exactly like a forward order: [`POST /orders/{id}/ship`](/guides/ship-an-order#4-book-the-courier). Only couriers that take return pickups can be used; the call fails with a clear error otherwise. Check first with [`POST /rates`](/guides/rates-and-serviceability) using `"type": "return"`.
+- Track it with the same [tracking](/guides/track-shipments) calls. When the parcel reaches you the order status becomes `received_at_warehouse`.
+- Cancel it with `POST /orders/{id}/cancel`.

@@ -25,9 +25,7 @@ Up to 5 endpoints per workspace. Endpoints must be reachable from the internet o
 
 `order` is the same [order object](/responses#the-order-object) the API returns. Statuses and reasons use Shipdesk's [fixed vocabulary](/reference/statuses); courier wording is never included.
 
-<Note>
-Events describe what happened to a shipment after booking. Cancelling an order through the API returns the cancelled order in the response and is not sent as an event.
-</Note>
+> **Note.** Events describe what happened to a shipment after booking. Cancelling an order through the API returns the cancelled order in the response and is not sent as an event.
 
 ## The request
 
@@ -131,8 +129,6 @@ def verify_shipdesk(raw_body: bytes, header: str, secret: str, tolerance: int = 
 - Order is **not guaranteed**, especially across retries. Use `createdAt`, or fetch the order with the API when it matters.
 - Events are kept for 30 days for delivery purposes, then deleted.
 
-<Warning>
-Treat the event as a notification. If an action is important (for example releasing stock), read the current state with `GET /orders/{id}` first.
-</Warning>
+> **Important.** Treat the event as a notification. If an action is important (for example releasing stock), read the current state with `GET /orders/{id}` first.
 
 See [Receive webhooks](/guides/receive-webhooks) for a complete, production-ready handler.
