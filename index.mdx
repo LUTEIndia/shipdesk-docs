@@ -1,0 +1,33 @@
+---
+title: "Shipdesk API"
+description: "Create orders, book couriers, track parcels and receive shipment events from your own systems."
+---
+
+Shipdesk lets Indian sellers ship with their **own courier accounts** from one place. The API gives your systems the same abilities: create an order, book a courier, follow the parcel and get told when something changes.
+
+**Base URL**
+
+```text
+https://api.apps.lute.co.in/public/v1
+```
+
+## What you can do
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">Create and ship your first order in five minutes.</Card>
+  <Card title="Authentication" icon="key" href="/authentication">API keys, access levels and keeping them safe.</Card>
+  <Card title="Response format" icon="brackets-curly" href="/responses">Every response has the same four fields.</Card>
+  <Card title="Webhooks" icon="bell" href="/webhooks">Signed events when a shipment is booked, moves or fails delivery.</Card>
+</CardGroup>
+
+## How it fits together
+
+1. You **create an order** with the customer, address, parcel and payment details.
+2. You **ship it** with one of the couriers you connected in Shipdesk (Delhivery, Shadowfax, Xpressbees, Ekart). Shipdesk talks to the courier and returns an AWB.
+3. You **track it** by asking, or you let Shipdesk **call your webhook** on every change.
+
+Courier credentials stay inside Shipdesk. You never send them, and you never see a courier's raw responses: everything comes back in Shipdesk's own [standard format](/responses) with Shipdesk's own [statuses](/reference/statuses).
+
+<Note>
+Connect couriers and add warehouses in the Shipdesk app first (Settings → Couriers, Settings → Warehouses). The API books through those connections.
+</Note>

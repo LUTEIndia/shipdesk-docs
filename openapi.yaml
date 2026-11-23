@@ -1,0 +1,391 @@
+openapi: 3.1.0
+info:
+  title: Shipdesk API
+  version: "1"
+  description: Create orders, book couriers and track parcels. Every response uses the Shipdesk envelope (`success`, `data`, `error`, `meta`).
+servers:
+  - url: https://api.apps.lute.co.in/public/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Account
+  - name: Couriers
+  - name: Orders
+  - name: Tracking
+paths:
+  /account:
+    get:
+      tags: [Account]
+      operationId: getAccount
+      summary: Get the account behind the API key
+      description: Confirms the key works and shows which workspace and access level it has.
+      responses:
+        "200": { description: The workspace and key., content: { application/json: { schema: { $ref: "#/components/schemas/AccountResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /couriers:
+    get:
+      tags: [Couriers]
+      operationId: listCouriers
+      summary: List connected couriers
+      description: The couriers connected in Shipdesk that you can book, with their services. A courier with no services has a single service.
+      responses:
+        "200": { description: Connected couriers., content: { application/json: { schema: { $ref: "#/components/schemas/CourierListResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /serviceability:
+    get:
+      tags: [Couriers]
+      operationId: checkServiceability
+      summary: Check a destination PIN code
+      description: Which connected couriers serve a PIN code, for prepaid and cash on delivery. This calls the couriers, so it has a lower rate limit.
+      parameters:
+        - { name: pincode, in: query, required: true, description: 6-digit destination PIN code., schema: { type: string, pattern: "^[0-9]{6}$", example: "560038" } }
+      responses:
+        "200": { description: Serviceability per courier., content: { application/json: { schema: { $ref: "#/components/schemas/ServiceabilityResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /orders:
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Create an order
+      description: Creates a forward order in `awaiting_awb` status. Send a unique `reference` so a retry cannot create a duplicate. Requires a read & write key.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CreateOrder" } } }
+      responses:
+        "201": { description: The new order., content: { application/json: { schema: { $ref: "#/components/schemas/OrderResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: List orders
+      description: Newest first, cursor paginated.
+      parameters:
+        - { name: status, in: query, description: Only orders in this status., schema: { $ref: "#/components/schemas/OrderStatus" } }
+        - { name: reference, in: query, description: Only the order with this reference., schema: { type: string } }
+        - { name: limit, in: query, description: "Page size, 1 to 100.", schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, description: "`meta.pagination.nextCursor` from the previous page.", schema: { type: string } }
+      responses:
+        "200": { description: A page of orders., content: { application/json: { schema: { $ref: "#/components/schemas/OrderListResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /orders/{id}:
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      summary: Get an order
+      parameters: [{ $ref: "#/components/parameters/OrderId" }]
+      responses:
+        "200": { description: The order., content: { application/json: { schema: { $ref: "#/components/schemas/OrderResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /orders/{id}/ship:
+    post:
+      tags: [Orders]
+      operationId: shipOrder
+      summary: Book a courier
+      description: Books the courier, issues the AWB and returns the order with its `shipment`. If the courier refuses, the order is unchanged and a courier error is returned. Requires a read & write key.
+      parameters: [{ $ref: "#/components/parameters/OrderId" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ShipRequest" } } }
+      responses:
+        "200": { description: The booked order., content: { application/json: { schema: { $ref: "#/components/schemas/OrderResponse" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "502": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+  /orders/{id}/cancel:
+    post:
+      tags: [Orders]
+      operationId: cancelOrder
+      summary: Cancel an order
+      description: Allowed while the order is `awaiting_awb`, `ready_to_ship` or `pickup_scheduled`. A booked shipment is cancelled with the courier first. Cancelling a cancelled order succeeds. Requires a read & write key.
+      parameters: [{ $ref: "#/components/parameters/OrderId" }]
+      responses:
+        "200": { description: The cancelled order., content: { application/json: { schema: { $ref: "#/components/schemas/OrderResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "502": { $ref: "#/components/responses/Error" }
+  /orders/{id}/tracking:
+    get:
+      tags: [Tracking]
+      operationId: trackOrder
+      summary: Track an order
+      parameters: [{ $ref: "#/components/parameters/OrderId" }]
+      responses:
+        "200": { description: "Tracking, newest event first.", content: { application/json: { schema: { $ref: "#/components/schemas/TrackingResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /tracking/{awb}:
+    get:
+      tags: [Tracking]
+      operationId: trackAwb
+      summary: Track by AWB
+      parameters:
+        - { name: awb, in: path, required: true, description: The shipment's AWB., schema: { type: string, example: DL1234567890 } }
+      responses:
+        "200": { description: "Tracking, newest event first.", content: { application/json: { schema: { $ref: "#/components/schemas/TrackingResponse" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: "sd_live_...", description: "An API key from Settings → API & Webhooks." }
+  parameters:
+    OrderId: { name: id, in: path, required: true, description: "The order id, for example `SD-10025`.", schema: { type: string, example: SD-10025 } }
+  responses:
+    Error: { description: "A Shipdesk error. See the Errors page for every code.", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    BadRequest: { description: "`invalid_request`. `error.details.field` names the field.", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    Unauthorized: { description: "`invalid_api_key`.", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    Forbidden: { description: "`insufficient_scope`: the key is read only.", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    NotFound: { description: "`not_found`.", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+    RateLimited: { description: "`rate_limited`. Wait for `Retry-After` seconds.", headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+  schemas:
+    Meta:
+      type: object
+      required: [requestId]
+      properties:
+        requestId: { type: string, example: 7c1f0b6e-3d52-4c0a-9a41-2f3b8d6e1a90 }
+    Pagination:
+      type: object
+      properties:
+        limit: { type: integer, example: 20 }
+        hasMore: { type: boolean }
+        nextCursor: { type: [string, "null"] }
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: invalid_request }
+        message: { type: string, example: shippingAddress.pincode must be a 6-digit PIN code }
+        details: { type: object, additionalProperties: true, example: { field: shippingAddress.pincode } }
+    ErrorResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: false }
+        data: { type: "null" }
+        error: { $ref: "#/components/schemas/Error" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    OrderStatus:
+      type: string
+      enum: [awaiting_awb, ready_to_ship, pickup_scheduled, in_transit, out_for_delivery, delivered, rto, received_at_warehouse, cancelled, unknown]
+    Order:
+      type: object
+      properties:
+        id: { type: string, example: SD-10025 }
+        object: { type: string, const: order }
+        reference: { type: [string, "null"], description: Your own order number., example: ORD-1042 }
+        channel: { type: [string, "null"], example: api }
+        type: { type: string, enum: [forward, return] }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        createdAt: { type: string, format: date-time }
+        customer:
+          type: object
+          properties:
+            name: { type: [string, "null"], example: Asha Rao }
+            phone: { type: [string, "null"], example: "9876543210" }
+            email: { type: [string, "null"], example: asha@example.com }
+        shippingAddress:
+          type: object
+          properties:
+            line1: { type: [string, "null"], example: 12 MG Road }
+            city: { type: [string, "null"], example: Bengaluru }
+            state: { type: [string, "null"], example: Karnataka }
+            pincode: { type: [string, "null"], example: "560038" }
+        payment:
+          type: object
+          properties:
+            mode: { type: string, enum: [prepaid, cod] }
+            amount: { type: number, example: 1299 }
+            currency: { type: string, const: INR }
+        parcel:
+          type: object
+          properties:
+            weightKg: { type: [number, "null"], example: 0.5 }
+            lengthCm: { type: [number, "null"], example: 20 }
+            widthCm: { type: [number, "null"], example: 15 }
+            heightCm: { type: [number, "null"], example: 10 }
+        items:
+          type: object
+          properties:
+            description: { type: [string, "null"], example: Cotton kurta }
+            quantity: { type: integer, example: 1 }
+        pickupWarehouse: { type: [string, "null"], example: Main }
+        shipment:
+          description: "`null` until a courier is booked."
+          oneOf:
+            - { type: "null" }
+            - type: object
+              properties:
+                awb: { type: string, example: DL1234567890 }
+                courier: { type: [string, "null"], example: Delhivery }
+                service: { type: [string, "null"], example: Surface }
+                expectedDelivery: { type: [string, "null"], format: date }
+    CreateOrder:
+      type: object
+      required: [customer, shippingAddress, payment, parcel, items, pickupWarehouse]
+      additionalProperties: false
+      properties:
+        reference: { type: string, maxLength: 100, pattern: "^[A-Za-z0-9._:/#-]+$", description: "Your unique order number. Makes retries safe: a repeat returns `409 duplicate_reference`.", example: ORD-1042 }
+        customer:
+          type: object
+          required: [name, phone]
+          additionalProperties: false
+          properties:
+            name: { type: string, maxLength: 100, example: Asha Rao }
+            phone: { type: string, description: 10-digit Indian mobile; +91, spaces and dashes are accepted., example: "9876543210" }
+            email: { type: string, format: email }
+        shippingAddress:
+          type: object
+          required: [line1, city, state, pincode]
+          additionalProperties: false
+          properties:
+            line1: { type: string, maxLength: 500, example: 12 MG Road }
+            city: { type: string, maxLength: 60, example: Bengaluru }
+            state: { type: string, maxLength: 60, example: Karnataka }
+            pincode: { type: string, pattern: "^[0-9]{6}$", example: "560038" }
+        payment:
+          type: object
+          required: [mode, amount]
+          additionalProperties: false
+          properties:
+            mode: { type: string, enum: [prepaid, cod] }
+            amount: { type: number, minimum: 0, maximum: 10000000, description: "Order value in rupees. For `cod`, the amount to collect (above 0).", example: 1299 }
+        parcel:
+          type: object
+          required: [weightKg]
+          additionalProperties: false
+          properties:
+            weightKg: { type: number, minimum: 0.001, maximum: 500, example: 0.5 }
+            lengthCm: { type: number, minimum: 0.1, maximum: 500 }
+            widthCm: { type: number, minimum: 0.1, maximum: 500 }
+            heightCm: { type: number, minimum: 0.1, maximum: 500 }
+        items:
+          type: object
+          required: [description]
+          additionalProperties: false
+          properties:
+            description: { type: string, maxLength: 300, example: Cotton kurta }
+            quantity: { type: integer, minimum: 1, default: 1 }
+        pickupWarehouse: { type: string, description: The exact name of a warehouse in Settings → Warehouses., example: Main }
+    ShipRequest:
+      type: object
+      required: [courier]
+      additionalProperties: false
+      properties:
+        courier: { type: string, description: A name from `GET /couriers`., example: Delhivery }
+        service: { type: string, description: "Required when the courier lists services (for example `Surface` or `Express`); omit otherwise.", example: Surface }
+    TrackingEvent:
+      type: object
+      properties:
+        stage: { type: string, enum: [order_placed, pickup_scheduled, picked_up, in_transit, out_for_delivery, delivered, return_to_origin, cancelled] }
+        description: { type: string, example: Shipment Arrived at Hub }
+        location: { type: [string, "null"], example: "Bengaluru, KA" }
+        occurredAt: { type: [string, "null"], format: date-time }
+    Tracking:
+      type: object
+      properties:
+        orderId: { type: string, example: SD-10025 }
+        awb: { type: [string, "null"], example: DL1234567890 }
+        courier: { type: [string, "null"], example: Delhivery }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        expectedDelivery: { type: [string, "null"], format: date }
+        events: { type: array, items: { $ref: "#/components/schemas/TrackingEvent" } }
+    OrderResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { $ref: "#/components/schemas/Order" }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    OrderListResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { type: array, items: { $ref: "#/components/schemas/Order" } }
+        error: { type: "null" }
+        meta:
+          allOf:
+            - { $ref: "#/components/schemas/Meta" }
+            - { type: object, properties: { pagination: { $ref: "#/components/schemas/Pagination" } } }
+    TrackingResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: { $ref: "#/components/schemas/Tracking" }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    AccountResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          properties:
+            organization: { type: object, properties: { name: { type: string, example: Acme Traders } } }
+            apiKey:
+              type: object
+              properties:
+                name: { type: string, example: Production }
+                prefix: { type: string, example: sd_live_AbCd }
+                access: { type: string, enum: [read, read_write] }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    CourierListResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          properties:
+            couriers:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string, example: Delhivery }
+                  services: { type: array, items: { type: string }, example: [Surface, Express] }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }
+    ServiceabilityResponse:
+      type: object
+      required: [success, data, error, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          properties:
+            pincode: { type: string, example: "560038" }
+            couriers:
+              type: array
+              items:
+                type: object
+                properties:
+                  courier: { type: string, example: Delhivery }
+                  prepaid: { type: boolean }
+                  cod: { type: boolean }
+                  maxCodAmount: { type: [number, "null"], description: The courier's cash on delivery cap in rupees, if it has one. }
+            unchecked: { type: array, items: { type: string }, description: Couriers that could not be checked right now. }
+        error: { type: "null" }
+        meta: { $ref: "#/components/schemas/Meta" }

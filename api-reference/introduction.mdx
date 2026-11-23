@@ -1,0 +1,21 @@
+---
+title: "API reference"
+description: "Base URL, authentication and conventions for every endpoint."
+---
+
+**Base URL** `https://api.apps.lute.co.in/public/v1`
+
+Authenticate every request with `Authorization: Bearer <API key>` ([details](/authentication)). Send and receive `application/json`.
+
+Every response uses the [standard envelope](/responses): `success`, `data`, `error`, `meta`. Errors are listed on the [Errors](/errors) page and limits on [Rate limits](/rate-limits).
+
+The endpoints below can be tried from this page: paste an API key into the authorization field. Use a read only key if you only want to look around.
+
+| Area | Endpoints |
+|---|---|
+| Account | `GET /account` |
+| Couriers | `GET /couriers`, `GET /serviceability` |
+| Orders | `POST /orders`, `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/ship`, `POST /orders/{id}/cancel` |
+| Tracking | `GET /orders/{id}/tracking`, `GET /tracking/{awb}` |
+
+Webhook events are described in [Webhooks](/webhooks).

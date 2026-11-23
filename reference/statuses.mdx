@@ -1,0 +1,54 @@
+---
+title: "Statuses"
+description: "The fixed vocabularies used for orders, tracking stages and failed-delivery reasons."
+---
+
+These lists are stable. Shipdesk may add a value in future; treat an unrecognised value as "other" rather than failing.
+
+## Order status
+
+| Status | Meaning |
+|---|---|
+| `awaiting_awb` | Created, no courier booked yet |
+| `ready_to_ship` | Courier booked, AWB issued, waiting for collection |
+| `pickup_scheduled` | Collection requested or arranged |
+| `in_transit` | With the courier |
+| `out_for_delivery` | On its way to the customer |
+| `delivered` | Delivered |
+| `rto` | Returning to the seller |
+| `received_at_warehouse` | The returned parcel reached you |
+| `cancelled` | Cancelled |
+| `unknown` | A state Shipdesk cannot describe; read the order again later |
+
+Filter lists with `GET /orders?status=in_transit`.
+
+## Tracking stage
+
+| Stage | Meaning |
+|---|---|
+| `order_placed` | Order created in Shipdesk |
+| `pickup_scheduled` | Collection arranged, or a manifest uploaded |
+| `picked_up` | Collected from your warehouse |
+| `in_transit` | Moving between hubs |
+| `out_for_delivery` | With the delivery agent, including delivery attempts |
+| `delivered` | Delivered |
+| `return_to_origin` | Coming back to you |
+| `cancelled` | Cancelled |
+
+## Failed delivery reasons
+
+Sent in `ndr.raised` as `data.ndr.reason.code`.
+
+| Code | Meaning |
+|---|---|
+| `customer_unavailable` | Nobody to receive the parcel |
+| `customer_refused` | The customer refused it |
+| `phone_unreachable` | The customer could not be reached |
+| `address_issue` | Address incomplete or not found |
+| `rescheduled_by_customer` | The customer asked for another date |
+| `payment_issue` | The cash on delivery amount was not available |
+| `other` | Anything else |
+
+## Payment mode
+
+`prepaid` or `cod`. Order type: `forward` (returns appear as `return` when created in the app).

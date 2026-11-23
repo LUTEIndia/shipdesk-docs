@@ -1,0 +1,43 @@
+---
+title: "Track shipments"
+description: "Read a parcel's progress by order id or AWB."
+---
+
+```bash
+curl https://api.apps.lute.co.in/public/v1/orders/SD-10025/tracking -H "Authorization: Bearer $SHIPDESK_KEY"
+# or by AWB
+curl https://api.apps.lute.co.in/public/v1/tracking/DL1234567890 -H "Authorization: Bearer $SHIPDESK_KEY"
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "orderId": "SD-10025",
+    "awb": "DL1234567890",
+    "courier": "Delhivery",
+    "status": "out_for_delivery",
+    "expectedDelivery": "2026-11-25",
+    "events": [
+      { "stage": "out_for_delivery", "description": "Dispatched Package", "location": "Bengaluru, KA", "occurredAt": "2026-11-24T04:40:00.000Z" },
+      { "stage": "in_transit", "description": "Shipment Arrived at Hub", "location": "Bengaluru, KA", "occurredAt": "2026-11-23T19:05:00.000Z" },
+      { "stage": "picked_up", "description": "Collected Package", "location": "Bengaluru, KA", "occurredAt": "2026-11-22T11:30:00.000Z" },
+      { "stage": "order_placed", "description": "Order Created", "location": null, "occurredAt": "2026-11-20T10:21:00.000Z" }
+    ]
+  },
+  "error": null,
+  "meta": { "requestId": "..." }
+}
+```
+
+- `status` is the order's current [status](/reference/statuses).
+- `events` are newest first, at most 100. Each has a standard `stage` and a Shipdesk-written `description`.
+- A tracking call returns what Shipdesk already holds; it does not call the courier. Shipdesk updates it from the courier's tracking updates, and [webhooks](/webhooks) tell you when it changes.
+
+## Show customers a tracking page
+
+Use `stage` for icons and progress bars (a fixed list) and `description` and `location` as text. Because stages are standard, your page looks the same whichever courier carries the parcel.
+
+## Failed deliveries
+
+When a delivery attempt fails Shipdesk sends [`ndr.raised`](/webhooks#events) with a reason code from a fixed list (see [Statuses](/reference/statuses#failed-delivery-reasons)). Act on it in the Shipdesk app (NDR page) by re-attempting or correcting the phone or address.

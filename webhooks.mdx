@@ -1,0 +1,138 @@
+---
+title: "Webhooks"
+description: "Signed events sent to your server when a shipment is booked, changes status or fails delivery."
+---
+
+Instead of polling, register an HTTPS endpoint and Shipdesk will `POST` a JSON event to it.
+
+## Set up
+
+1. In Shipdesk open **Settings → API & Webhooks → Add endpoint**.
+2. Enter your public `https://` URL and choose the events you want (all by default).
+3. Copy the **signing secret** (`whsec_...`). It is shown once. You need it to [verify](#verify-the-signature) requests.
+4. Press **Send test** to confirm your server receives and accepts a `webhook.test` event.
+
+Up to 5 endpoints per workspace. Endpoints must be reachable from the internet over HTTPS; private and local addresses are refused.
+
+## Events
+
+| Event | Sent when | `data` |
+|---|---|---|
+| `shipment.created` | A courier is booked and an AWB issued | `order` |
+| `shipment.status_changed` | Courier tracking moves the order to a new status | `order`, `previousStatus` |
+| `ndr.raised` | A delivery attempt failed and needs your action | `order`, `ndr` |
+| `webhook.test` | You press *Send test* | `message` |
+
+`order` is the same [order object](/responses#the-order-object) the API returns. Statuses and reasons use Shipdesk's [fixed vocabulary](/reference/statuses); courier wording is never included.
+
+<Note>
+Events describe what happened to a shipment after booking. Cancelling an order through the API returns the cancelled order in the response and is not sent as an event.
+</Note>
+
+## The request
+
+```http
+POST /your/endpoint HTTP/1.1
+Content-Type: application/json
+User-Agent: Shipdesk-Webhooks/1
+Shipdesk-Event-Id: evt_4f1c9a0e5b7d4c2a8e3f6b1d9c0a7e52
+Shipdesk-Event-Type: shipment.status_changed
+Shipdesk-Signature: t=1763634060,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
+```
+
+```json
+{
+  "id": "evt_4f1c9a0e5b7d4c2a8e3f6b1d9c0a7e52",
+  "type": "shipment.status_changed",
+  "createdAt": "2026-11-20T10:41:00.000Z",
+  "data": {
+    "previousStatus": "ready_to_ship",
+    "order": {
+      "id": "SD-10025",
+      "object": "order",
+      "reference": "ORD-1042",
+      "status": "in_transit",
+      "shipment": { "awb": "DL1234567890", "courier": "Delhivery", "service": "Surface", "expectedDelivery": "2026-11-25" }
+    }
+  }
+}
+```
+
+(The `order` is shortened here; it carries every field of the order object.)
+
+A failed delivery:
+
+```json
+{
+  "id": "evt_9a3e7c1b0d5f4e2a8c6b1f0d3a9e7c42",
+  "type": "ndr.raised",
+  "createdAt": "2026-11-22T08:15:00.000Z",
+  "data": {
+    "order": { "id": "SD-10025", "status": "in_transit" },
+    "ndr": {
+      "attempts": 1,
+      "reason": { "code": "customer_unavailable", "message": "The customer was not available at the address." }
+    }
+  }
+}
+```
+
+## Verify the signature
+
+Anyone can `POST` to your URL, so check that a request really came from Shipdesk.
+
+`Shipdesk-Signature` is `t=<unix seconds>,v1=<signature>`. The signature is the hex **HMAC-SHA256** of the string `<t>.<raw request body>` using your endpoint's signing secret.
+
+1. Read the **raw** body (before any JSON parsing).
+2. Compute the HMAC and compare it to `v1` with a constant-time comparison.
+3. Reject the request if `t` is more than 5 minutes old (replay protection).
+
+<CodeGroup>
+```js Node.js
+import crypto from 'node:crypto';
+
+export function verifyShipdesk(rawBody, header, secret, toleranceSec = 300) {
+  const parts = Object.fromEntries(header.split(',').map((p) => p.split('=')));
+  const t = Number(parts.t), v1 = parts.v1 || '';
+  if (!t || Math.abs(Date.now() / 1000 - t) > toleranceSec) return false;
+  const expected = crypto.createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex');
+  return v1.length === expected.length && crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(expected));
+}
+
+// Express: use express.raw({ type: 'application/json' }) so req.body is the raw Buffer
+app.post('/shipdesk-webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  const ok = verifyShipdesk(req.body.toString('utf8'), req.get('Shipdesk-Signature') || '', process.env.SHIPDESK_WEBHOOK_SECRET);
+  if (!ok) return res.sendStatus(400);
+  const event = JSON.parse(req.body.toString('utf8'));
+  // ... handle event, then acknowledge quickly
+  res.sendStatus(200);
+});
+```
+
+```python Python
+import hashlib, hmac, time
+
+def verify_shipdesk(raw_body: bytes, header: str, secret: str, tolerance: int = 300) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))
+    t, v1 = int(parts.get("t", 0)), parts.get("v1", "")
+    if not t or abs(time.time() - t) > tolerance:
+        return False
+    expected = hmac.new(secret.encode(), f"{t}.".encode() + raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(v1, expected)
+```
+</CodeGroup>
+
+## Delivery and retries
+
+- Answer with any **2xx** status within **8 seconds**. Do your real work after acknowledging.
+- Any other answer, a timeout or a connection error counts as a failure. Redirects are not followed.
+- Failed deliveries are retried up to 5 more times, roughly 5 minutes, 30 minutes, 2 hours, 6 hours and 24 hours later. Retries run on a half-hourly cycle, so timings are approximate. After the last attempt the event is dropped; the endpoint list in Settings shows the last delivery result.
+- Delivery is **at least once**. The same event can arrive twice: de-duplicate on `id` (also in the `Shipdesk-Event-Id` header).
+- Order is **not guaranteed**, especially across retries. Use `createdAt`, or fetch the order with the API when it matters.
+- Events are kept for 30 days for delivery purposes, then deleted.
+
+<Warning>
+Treat the event as a notification. If an action is important (for example releasing stock), read the current state with `GET /orders/{id}` first.
+</Warning>
+
+See [Receive webhooks](/guides/receive-webhooks) for a complete, production-ready handler.

@@ -1,0 +1,20 @@
+---
+title: "Rate limits"
+description: "Request limits per API key."
+---
+
+Limits apply **per API key**, per minute.
+
+| Requests | Limit |
+|---|---|
+| Reads (orders, tracking, account, couriers) | 120 |
+| Create order | 60 |
+| Ship, cancel, serviceability (these call the courier) | 30 |
+
+Responses include `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`. Over the limit you get `429 rate_limited` with a `Retry-After` header (seconds).
+
+## Good practice
+
+- Prefer [webhooks](/webhooks) to polling. Tracking changes arrive within seconds and cost no requests.
+- Back off on `429` and `5xx`: wait for `Retry-After`, then double the delay with some randomness.
+- Spread bulk work. Creating 1,000 orders takes about 17 minutes at 60 a minute.

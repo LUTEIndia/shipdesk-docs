@@ -1,0 +1,72 @@
+---
+title: "Errors"
+description: "Status codes, error codes and what to do about them."
+---
+
+A failed request returns a 4xx or 5xx status and the standard envelope with `data: null`:
+
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "invalid_request",
+    "message": "shippingAddress.pincode must be a 6-digit PIN code",
+    "details": { "field": "shippingAddress.pincode" }
+  },
+  "meta": { "requestId": "7c1f0b6e-3d52-4c0a-9a41-2f3b8d6e1a90" }
+}
+```
+
+- Branch on `error.code`, which is stable. `message` is written for humans and may change.
+- `details` is optional. `details.field` names the offending field. For courier errors `details.courier` names the courier.
+- Shipdesk writes every message itself. Courier error text is never forwarded.
+
+## Codes
+
+### Requests
+
+| Status | Code | What to do |
+|---|---|---|
+| 400 | `invalid_request` | Fix the field named in `details.field` |
+| 401 | `invalid_api_key` | Check the key; it may be revoked |
+| 403 | `insufficient_scope` | Use a read & write key |
+| 404 | `not_found` | The order or AWB does not exist in this workspace |
+| 409 | `duplicate_reference` | An order with this `reference` exists. `details.orderId` is its id |
+| 409 | `conflict` | The order is in a state that does not allow this (for example already booked) |
+| 409 | `order_not_cancellable` | The parcel has already moved on |
+| 409 | `order_busy` | A courier request for this order is in progress; retry in a moment |
+| 409 | `courier_cancel_unsupported` | This courier cannot cancel through its API; cancel with the courier first |
+| 402 | `plan_limit_reached` | The workspace hit its monthly shipment limit |
+| 413 / 415 | `payload_too_large` / `unsupported_media_type` | Send a JSON body under 1 MB with `Content-Type: application/json` |
+| 429 | `rate_limited` | Wait for `Retry-After` seconds |
+
+### Couriers
+
+When a courier cannot complete a request, Shipdesk answers with one of these. `details.courier` says which.
+
+| Status | Code | Meaning |
+|---|---|---|
+| 422 | `courier_rejected_request` | The courier refused the shipment. Check the customer details, PIN code and weight |
+| 422 | `not_serviceable` | The courier does not serve this route or payment mode |
+| 422 | `courier_auth_failed` | The courier rejected the credentials saved in Shipdesk. Reconnect it in Settings |
+| 422 | `courier_insufficient_balance` | The courier account needs a recharge |
+| 422 | `pickup_location_not_registered` | Register the warehouse with the courier in Settings |
+| 409 | `duplicate_shipment` | The courier already has a shipment for this order |
+| 429 | `courier_rate_limited` | Retry in a minute |
+| 502 | `courier_unavailable` | The courier is not responding; retry shortly |
+| 504 | `courier_timeout` | No answer in time. **The request may have succeeded.** Read the order before retrying |
+| 502 | `courier_error` | Any other courier failure |
+
+### Server
+
+| Status | Code | What to do |
+|---|---|---|
+| 500 | `internal_error` | Retry once; if it persists send us the `requestId` |
+
+## Retrying safely
+
+- `GET` requests are always safe to retry.
+- **Create order**: set a unique `reference`. If a request times out, retry with the same `reference`: you get `409 duplicate_reference` with the existing order id instead of a second order.
+- **Ship**: an order can be booked once. Retrying after a timeout returns `409 conflict` if the first call worked. If `details.retryable` is `true` or you got `courier_timeout`, fetch the order first: if it has a `shipment`, you are done.
+- **Cancel** is idempotent. Cancelling a cancelled order succeeds.

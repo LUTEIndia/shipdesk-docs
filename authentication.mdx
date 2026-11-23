@@ -1,0 +1,50 @@
+---
+title: "Authentication"
+description: "API keys, access levels and how to keep them safe."
+---
+
+Every request to the API carries an **API key** as a bearer token:
+
+```http
+Authorization: Bearer sd_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+A key belongs to one Shipdesk workspace. It never needs, and cannot choose, a workspace in the request: everything it reads or changes is in the workspace that created it.
+
+## Create and manage keys
+
+Owners and admins manage keys in **Settings → API & Webhooks**.
+
+- **Create key**: give it a name (for example *Production server*) and an access level. The full key is shown **once**. Shipdesk stores only a fingerprint, so a lost key cannot be recovered. Create a new one and revoke the old.
+- **Revoke**: the key stops working immediately.
+- The list shows the first characters of each key (`sd_live_AbCd…`), when it was created and when it was last used.
+- Up to 10 active keys per workspace.
+
+## Access levels
+
+| Level | Can do |
+|---|---|
+| **Read only** | Every `GET` request: orders, tracking, couriers, serviceability |
+| **Read & write** | Everything above, plus create, ship and cancel orders |
+
+A read-only key that attempts a change gets `403 insufficient_scope`. Use the lowest level each system needs, and one key per system, so you can revoke one without breaking the others.
+
+## Keep keys safe
+
+<Warning>
+Use keys from your **server** only. Never put one in a web page, mobile app or public repository. Anyone holding a read & write key can create orders and book couriers on your account.
+</Warning>
+
+- Store keys in your secret manager or environment variables.
+- Rotate by creating a new key, deploying it, then revoking the old one.
+- If a key may have leaked, revoke it straight away.
+
+## Errors
+
+| Status | `error.code` | Meaning |
+|---|---|---|
+| 401 | `invalid_api_key` | Missing, malformed or revoked key |
+| 403 | `insufficient_scope` | The key is read-only and the request changes something |
+| 429 | `rate_limited` | Too many requests; see [Rate limits](/rate-limits) |
+
+All requests must use HTTPS. Plain HTTP is not served.

@@ -1,0 +1,27 @@
+---
+title: "Couriers and services"
+description: "Which couriers Shipdesk supports and how they appear in the API."
+---
+
+Shipdesk works with the courier accounts **you** connect (Settings → Couriers). The API only offers couriers you have connected.
+
+| Courier | Services | Returns (reverse pickup) |
+|---|---|---|
+| Delhivery | Surface, Express | In the Shipdesk app |
+| Shadowfax | Single service | In the Shipdesk app |
+| Xpressbees | Surface, Express | In the Shipdesk app |
+| Ekart | Surface, Express | In the Shipdesk app |
+
+Use `GET /couriers` to see what is connected on your workspace and `GET /serviceability?pincode=` to see who serves a destination and for which payment modes.
+
+## Same behaviour, whichever courier
+
+Couriers differ in how they collect parcels, how fast they answer and what they allow after booking. The API hides this:
+
+- Statuses, tracking stages and failed-delivery reasons are [standard](/reference/statuses).
+- Errors use [Shipdesk codes](/errors#couriers). You will never see a courier's own error text.
+- Some couriers collect parcels automatically after booking and some need a pickup request from the Shipdesk app. Either way the order reaches `in_transit` once the courier scans it.
+
+## Not in the API yet
+
+Return pickups, pickup scheduling, labels, NDR actions, warehouses and bulk upload are available in the Shipdesk app and are not part of this API version.

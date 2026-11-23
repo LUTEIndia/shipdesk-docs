@@ -1,0 +1,79 @@
+---
+title: "Response format"
+description: "Every Shipdesk response uses the same JSON envelope."
+---
+
+Successes and failures share one shape. You can write one parser for the whole API.
+
+```json
+{
+  "success": true,
+  "data": { },
+  "error": null,
+  "meta": { "requestId": "7c1f0b6e-3d52-4c0a-9a41-2f3b8d6e1a90" }
+}
+```
+
+| Field | Type | |
+|---|---|---|
+| `success` | boolean | `true` when the request did what you asked |
+| `data` | object, array or `null` | The result. `null` when `success` is `false` |
+| `error` | object or `null` | `null` when `success` is `true`. See [Errors](/errors) |
+| `meta` | object | Always has `requestId`. Lists add `pagination` |
+
+The `requestId` is also sent as the `X-Request-Id` header. Quote it when you contact support. You may send your own `X-Request-Id` (8 to 64 letters, digits and dashes) to correlate calls.
+
+## Same names everywhere
+
+Shipdesk uses its own vocabulary, regardless of which courier carries a parcel.
+
+- Field names are `camelCase`. Times are ISO 8601 in UTC (`2026-11-20T10:21:00.000Z`). Dates are `YYYY-MM-DD`. Money is a number in rupees (`"currency": "INR"`).
+- Statuses and tracking stages come from fixed lists: see [Statuses](/reference/statuses). Courier-specific wording and codes are never passed through.
+- Empty values are `null`, never an empty string.
+- New fields can be added to responses at any time. Ignore fields you do not recognise.
+
+## The order object
+
+```json
+{
+  "id": "SD-10025",
+  "object": "order",
+  "reference": "ORD-1042",
+  "channel": "api",
+  "type": "forward",
+  "status": "ready_to_ship",
+  "createdAt": "2026-11-20T10:21:00.000Z",
+  "customer": { "name": "Asha Rao", "phone": "9876543210", "email": "asha@example.com" },
+  "shippingAddress": { "line1": "12 MG Road", "city": "Bengaluru", "state": "Karnataka", "pincode": "560038" },
+  "payment": { "mode": "cod", "amount": 1299, "currency": "INR" },
+  "parcel": { "weightKg": 0.5, "lengthCm": 20, "widthCm": 15, "heightCm": 10 },
+  "items": { "description": "Cotton kurta", "quantity": 1 },
+  "pickupWarehouse": "Main",
+  "shipment": {
+    "awb": "DL1234567890",
+    "courier": "Delhivery",
+    "service": "Surface",
+    "expectedDelivery": "2026-11-25"
+  }
+}
+```
+
+`shipment` is `null` until a courier is booked. `reference` is your own order number, if you sent one.
+
+## Lists and pagination
+
+List endpoints return an array in `data` and paging details in `meta.pagination`. Pagination is cursor based, so pages stay consistent while orders are being created.
+
+```json
+{
+  "success": true,
+  "data": [ { "id": "SD-10025", "object": "order" } ],
+  "error": null,
+  "meta": {
+    "requestId": "7c1f0b6e-3d52-4c0a-9a41-2f3b8d6e1a90",
+    "pagination": { "limit": 20, "hasMore": true, "nextCursor": "WyIyMDI2LTExLTIwVDEwOjIxOjAwLjAwMFoiLCJTRC0xMDAyNSJd" }
+  }
+}
+```
+
+Pass `?limit=` (1 to 100, default 20) and, for the next page, `?cursor=` with the `nextCursor` you received. When `hasMore` is `false`, `nextCursor` is `null`.

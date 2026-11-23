@@ -1,0 +1,81 @@
+---
+title: "Quickstart"
+description: "Create an API key, create an order and book a courier."
+---
+
+<Steps>
+  <Step title="Create an API key">
+    In Shipdesk open **Settings → API & Webhooks → Create key**. Choose *Read & write*, name it, and copy the key. It is shown once.
+
+    ```bash
+    export SHIPDESK_KEY="sd_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ```
+  </Step>
+
+  <Step title="Check the key works">
+    ```bash
+    curl https://api.apps.lute.co.in/public/v1/account \
+      -H "Authorization: Bearer $SHIPDESK_KEY"
+    ```
+    ```json
+    {
+      "success": true,
+      "data": {
+        "organization": { "name": "Acme Traders" },
+        "apiKey": { "name": "Production", "prefix": "sd_live_AbCd", "access": "read_write" }
+      },
+      "error": null,
+      "meta": { "requestId": "7c1f0b6e-3d52-4c0a-9a41-2f3b8d6e1a90" }
+    }
+    ```
+  </Step>
+
+  <Step title="See which couriers you can use">
+    ```bash
+    curl https://api.apps.lute.co.in/public/v1/couriers \
+      -H "Authorization: Bearer $SHIPDESK_KEY"
+    ```
+    The result lists your connected couriers and the services each offers, for example `Delhivery` with `Surface` and `Express`.
+  </Step>
+
+  <Step title="Create an order">
+    ```bash
+    curl -X POST https://api.apps.lute.co.in/public/v1/orders \
+      -H "Authorization: Bearer $SHIPDESK_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "reference": "ORD-1042",
+        "customer": { "name": "Asha Rao", "phone": "9876543210", "email": "asha@example.com" },
+        "shippingAddress": { "line1": "12 MG Road", "city": "Bengaluru", "state": "Karnataka", "pincode": "560038" },
+        "payment": { "mode": "cod", "amount": 1299 },
+        "parcel": { "weightKg": 0.5, "lengthCm": 20, "widthCm": 15, "heightCm": 10 },
+        "items": { "description": "Cotton kurta", "quantity": 1 },
+        "pickupWarehouse": "Main"
+      }'
+    ```
+    The response is the order, with `"status": "awaiting_awb"`. Keep its `id` (for example `SD-10025`).
+  </Step>
+
+  <Step title="Ship it">
+    ```bash
+    curl -X POST https://api.apps.lute.co.in/public/v1/orders/SD-10025/ship \
+      -H "Authorization: Bearer $SHIPDESK_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{ "courier": "Delhivery", "service": "Surface" }'
+    ```
+    The order comes back as `ready_to_ship` with a `shipment` object holding the **AWB**.
+  </Step>
+
+  <Step title="Follow the parcel">
+    ```bash
+    curl https://api.apps.lute.co.in/public/v1/orders/SD-10025/tracking \
+      -H "Authorization: Bearer $SHIPDESK_KEY"
+    ```
+  </Step>
+</Steps>
+
+## Next
+
+- Get events pushed to you instead of polling: [Webhooks](/webhooks).
+- Understand failures: [Errors](/errors).
+- The full step-by-step flow with edge cases: [Ship an order](/guides/ship-an-order).

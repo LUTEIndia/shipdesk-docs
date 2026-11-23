@@ -1,0 +1,64 @@
+---
+title: "Receive webhooks"
+description: "A production-ready handler: verify, acknowledge, de-duplicate, process."
+---
+
+A good handler does four things, in this order:
+
+1. **Verify** the signature on the raw body. Reject anything that fails.
+2. **Acknowledge** with `200` straight away (you have 8 seconds).
+3. **De-duplicate** on the event `id`; Shipdesk delivers at least once.
+4. **Process** asynchronously, reading current state from the API when it matters.
+
+```js Node.js (Express)
+import express from 'express';
+import { verifyShipdesk } from './verify.js'; // see the Webhooks page
+
+const app = express();
+const seen = new Set(); // use your database or Redis in production, with a TTL of 30+ days
+
+app.post('/shipdesk-webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  const raw = req.body.toString('utf8');
+  if (!verifyShipdesk(raw, req.get('Shipdesk-Signature') || '', process.env.SHIPDESK_WEBHOOK_SECRET)) return res.sendStatus(400);
+
+  const event = JSON.parse(raw);
+  res.sendStatus(200);                       // acknowledge first
+  if (seen.has(event.id)) return;            // duplicate delivery
+  seen.add(event.id);
+  queue.push(event);                         // process outside the request
+});
+
+async function handle(event) {
+  switch (event.type) {
+    case 'shipment.created':
+      await saveAwb(event.data.order.reference, event.data.order.shipment.awb);
+      break;
+    case 'shipment.status_changed':
+      await setStatus(event.data.order.reference, event.data.order.status);
+      break;
+    case 'ndr.raised':
+      await alertSupport(event.data.order.reference, event.data.ndr.reason.code);
+      break;
+    default: // webhook.test and future events: ignore safely
+  }
+}
+```
+
+## Checklist
+
+- [ ] Endpoint is public HTTPS, with a valid certificate
+- [ ] Signature checked against the **raw** body, constant-time comparison, 5-minute tolerance
+- [ ] Returns 2xx for events you do not recognise (new event types may be added)
+- [ ] Idempotent: handling the same `id` twice has no extra effect
+- [ ] Does not trust order of arrival
+- [ ] Secret is in your secret manager, not in code
+
+## Testing
+
+Use **Send test** next to your endpoint in Settings → API & Webhooks. It sends a signed `webhook.test` event once and shows the result. To test the real events, create an order through the API, ship it, and watch `shipment.created` arrive.
+
+## If events stop arriving
+
+- The endpoint list shows the last delivery result and a short reason (for example `The endpoint answered HTTP 500`).
+- Your endpoint must answer within 8 seconds and must not redirect.
+- Delete and re-add an endpoint to get a new signing secret.

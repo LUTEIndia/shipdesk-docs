@@ -1,0 +1,74 @@
+---
+title: "Ship an order"
+description: "From order to AWB, with the checks and edge cases that matter."
+---
+
+## 1. Know what you can use
+
+```bash
+curl https://api.apps.lute.co.in/public/v1/couriers -H "Authorization: Bearer $SHIPDESK_KEY"
+```
+
+```json
+{ "success": true, "data": { "couriers": [ { "name": "Delhivery", "services": ["Surface", "Express"] }, { "name": "Shadowfax", "services": [] } ] }, "error": null, "meta": { "requestId": "..." } }
+```
+
+A courier with `services` needs one when you ship. A courier with an empty list has a single service: leave `service` out.
+
+## 2. Check the destination (optional)
+
+```bash
+curl "https://api.apps.lute.co.in/public/v1/serviceability?pincode=560038" -H "Authorization: Bearer $SHIPDESK_KEY"
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "pincode": "560038",
+    "couriers": [
+      { "courier": "Delhivery", "prepaid": true, "cod": true, "maxCodAmount": null },
+      { "courier": "Ekart", "prepaid": true, "cod": true, "maxCodAmount": 49999 }
+    ],
+    "unchecked": []
+  },
+  "error": null,
+  "meta": { "requestId": "..." }
+}
+```
+
+`unchecked` lists couriers that could not be asked right now. Do not assume they serve the PIN.
+
+## 3. Create the order
+
+`POST /orders` with the fields shown in the [quickstart](/quickstart). Notes:
+
+- `pickupWarehouse` must be the exact name of a warehouse in Settings → Warehouses.
+- `payment.mode` is `prepaid` or `cod`. For `cod`, `payment.amount` is the amount to collect and must be above 0.
+- Send a unique `reference` (your order number). It makes retries safe and lets you find the order later with `GET /orders?reference=ORD-1042`.
+- Phone numbers are 10-digit Indian mobiles; `+91`, spaces and dashes are accepted and normalised.
+- Unknown fields are rejected, so typos surface immediately.
+
+## 4. Book the courier
+
+```bash
+curl -X POST https://api.apps.lute.co.in/public/v1/orders/SD-10025/ship \
+  -H "Authorization: Bearer $SHIPDESK_KEY" -H "Content-Type: application/json" \
+  -d '{ "courier": "Delhivery", "service": "Surface" }'
+```
+
+On success the order is `ready_to_ship` (or `pickup_scheduled` for couriers that collect automatically) and `shipment.awb` is set. Shipdesk also writes the tracking details back to a connected store.
+
+If the courier refuses, nothing changes: the order stays `awaiting_awb` and you get a [courier error](/errors#couriers) such as `courier_rejected_request`. Fix the data and call ship again.
+
+## 5. Pickup and label
+
+Pickups and labels are managed in the Shipdesk app (Pickups, and the label button on the order). The API reports the resulting status changes through [tracking](/guides/track-shipments) and [webhooks](/webhooks).
+
+## 6. Cancel
+
+```bash
+curl -X POST https://api.apps.lute.co.in/public/v1/orders/SD-10025/cancel -H "Authorization: Bearer $SHIPDESK_KEY"
+```
+
+Possible while the order is `awaiting_awb`, `ready_to_ship` or `pickup_scheduled`. A booked shipment is cancelled with the courier first. If the courier cannot cancel through its API you get `courier_cancel_unsupported`: cancel it with the courier, then cancel the order.
