@@ -43,7 +43,8 @@ curl -X POST https://api.apps.lute.co.in/public/v1/rates \
 }
 ```
 
-- `options` is sorted cheapest first. `price` is in rupees, including taxes the courier charges. It is `null` when a courier is serviceable but has no price to show. Do not invent one.
+- `options` is sorted cheapest first. `price` is in rupees, **Inclusive of GST** as returned by each courier's API (no additional GST calculation is applied). It is `null` when a courier is serviceable but has no price to show. Do not invent one.
+- **Shadowfax notice:** Shadowfax rates (`shipping_rate + gst`) may currently be inaccurate due to a known issue on the Shadowfax API/network (for example, returning the same rate across higher weights). Treat Shadowfax quotes as unverified until resolved.
 - `unavailable` lists couriers that cannot carry this parcel, with a [reason code](/reference/statuses#rate-card-reasons).
 - `unchecked` lists couriers that could not be checked right now. Do not assume they serve the route.
 - `meta.chargeableWeightKg` is the larger of the actual weight and the volumetric weight (length x width x height / 5000).
